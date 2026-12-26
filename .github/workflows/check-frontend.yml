@@ -1,7 +1,7 @@
 name: Check frontend lockfile
 on:
   push:
-    branches: [fix/frontend-lockfile]
+    branches: [bmo/frontend-security-candidate]
 permissions:
   contents: read
 jobs:
