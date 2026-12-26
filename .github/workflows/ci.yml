@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,6 +23,8 @@ jobs:
         working-directory: crates/dowse-app
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -45,6 +52,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -59,15 +68,16 @@ jobs:
       - name: Prepare CLI sidecar for tauri-build
         shell: pwsh
         run: |
-          cargo build -p dowse
+          cargo build --locked -p dowse
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force crates/dowse-app/src-tauri/binaries | Out-Null
           Copy-Item target/debug/dowse.exe crates/dowse-app/src-tauri/binaries/dowse-x86_64-pc-windows-msvc.exe
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Format check
         run: cargo fmt --check
@@ -76,6 +86,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # dowse parses arbitrary files from disk via pdf-extract/zip/
       # quick-xml/chardetng, a class of deps with a history of parsing CVEs.
@@ -89,6 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -101,10 +115,10 @@ jobs:
       # `--no-default-features` checks just the library (no clap/rmcp/tokio),
       # matching what this job cares about: the cross-platform stubs.
       - name: Check dowse library on non-Windows
-        run: cargo check -p dowse --no-default-features
+        run: cargo check --locked -p dowse --no-default-features
 
       # docs.rs builds on Linux; this is that build rehearsed in CI so a
       # rustdoc failure here is caught before it silently breaks the
       # docs.rs page for the crate.
       - name: Check dowse docs on non-Windows
-        run: cargo doc -p dowse --no-deps
+        run: cargo doc --locked -p dowse --no-deps
