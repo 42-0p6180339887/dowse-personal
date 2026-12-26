@@ -1,60 +1,30 @@
-name: Check pending dependency changes
+name: Verify dependency resolution
 on:
   push:
     branches: [ci/validate-dependency-updates]
 permissions:
   contents: read
 jobs:
-  npm:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pr: 2
-            sha: '8dd5e269c1f9566740b42ba65e9d1fe87436764c'
-          - pr: 14
-            sha: 'fa1b263bba6808d5b210ec51bdda1be66cf2b3b2'
-    name: Frontend PR ${{ matrix.pr }}
-    defaults:
-      run:
-        working-directory: crates/dowse-app
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.sha }}
+          ref: 7e7015349cb597b8d10d3e8600f9afd9dfb87d6b
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run test:unit
-      - run: npm run check
-      - run: npm run build
-      - run: npm audit --audit-level=high
-  cargo:
-    name: Rust PR ${{ matrix.pr }}
-    runs-on: windows-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pr: 4
-            sha: '156e04dc17ae2a85cdcc9e5572f3b5f1e028588d'
-          - pr: 17
-            sha: '809cafaae5d1209e736ca425f3c6648680a15b2d'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.sha }}
-          persist-credentials: false
-      - name: Prepare CLI sidecar
-        shell: pwsh
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Resolve patched releases
         run: |
-          cargo build --locked -p dowse
-          New-Item -ItemType Directory -Force crates/dowse-app/src-tauri/binaries | Out-Null
-          Copy-Item target/debug/dowse.exe crates/dowse-app/src-tauri/binaries/dowse-x86_64-pc-windows-msvc.exe
-      - run: cargo test --locked --workspace
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo update -p cookie -p serde_json -p url -p zstd -p zstd-safe -p zstd-sys
+          cargo search zip --limit 1
+          sed -i 's/^zip = { version = "8.6.0"/zip = { version = "9"/' crates/dowse/Cargo.toml
+          cargo update -p zip
+          git diff --stat
+          git diff -- Cargo.lock
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command-arguments: advisories
+      - name: Check document reader on Linux
+        if: always()
+        run: cargo check --locked -p dowse --no-default-features
