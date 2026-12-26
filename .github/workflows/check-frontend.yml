@@ -23,3 +23,36 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm audit --audit-level=high
+
+  windows-compile:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install fixed frontend dependencies
+        working-directory: crates/dowse-app
+        run: npm ci
+      - name: Build frontend assets
+        working-directory: crates/dowse-app
+        run: npm run build
+      - name: Compile CLI sidecar
+        shell: pwsh
+        run: |
+          cargo build --locked -p dowse
+          if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
+          New-Item -ItemType Directory -Force crates/dowse-app/src-tauri/binaries | Out-Null
+          Copy-Item target/debug/dowse.exe crates/dowse-app/src-tauri/binaries/dowse-x86_64-pc-windows-msvc.exe
+      - name: Compile standalone Tauri executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path crates/dowse-app/build/index.html)) { throw 'Frontend assets missing' }
+          cargo build --locked -p dowse-app --features custom-protocol
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop compile failed' }
+          if (-not (Test-Path target/debug/dowse-app.exe)) { throw 'Desktop executable missing' }
