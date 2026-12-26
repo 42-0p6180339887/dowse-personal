@@ -3,7 +3,7 @@
 	import { tick, untrack } from 'svelte';
 	import * as api from '../api';
 	import type { ContentChunk, DocMatch, SearchHit, TextSegment } from '../types';
-	import { kindOf } from '$lib/fileKind';
+	import { kindOf } from '../fileKind';
 	import { middleEllipsis } from '../pathTruncate';
 	import FileIcon from './FileIcon.svelte';
 	import Segments from './Segments.svelte';
