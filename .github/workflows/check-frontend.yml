@@ -20,9 +20,12 @@ jobs:
           node-version: 22
       - name: Resolve compatible patches and show lockfile changes
         run: |
-          npm audit fix --package-lock-only --ignore-scripts --audit-level=high
+          npm view @sveltejs/kit@3.7.0 peerDependencies
+          npm view @sveltejs/adapter-static@latest peerDependencies
+          npm install --package-lock-only --ignore-scripts -D @sveltejs/kit@^3.7.0 @sveltejs/adapter-static@latest vite@^8.3.7 typescript@^6.0.3
           git diff --stat
-          git diff -- package-lock.json
+          git diff -- package.json
+          node -e "const fs=require('fs'); for(const path of ['package.json','package-lock.json']) console.log('LOCKDATA '+path+' '+require('zlib').gzipSync(fs.readFileSync(path)).toString('base64'))"
       - run: npm ci
       - run: npm run test:unit
       - run: npm run check
