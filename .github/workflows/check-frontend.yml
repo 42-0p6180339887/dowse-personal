@@ -1,0 +1,30 @@
+name: Check frontend lockfile
+on:
+  push:
+    branches: [fix/frontend-lockfile]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/dowse-app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Resolve compatible patches and show lockfile changes
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high
+          git diff --stat
+          git diff -- package-lock.json
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run check
+      - run: npm run build
+      - run: npm audit --audit-level=high
